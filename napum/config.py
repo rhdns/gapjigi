@@ -1,9 +1,31 @@
 import os
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CACHE_DIR = ROOT / "cache"
-DATA_DIR = ROOT / "data"
+
+
+def _writable_base() -> Path:
+    """캐시·가게 기록을 쓸 폴더. APP_DATA_DIR > 프로그램 폴더 > 임시 폴더 순으로 쓸 수 있는 곳을 고른다.
+    (컨테이너가 읽기 전용이거나 root가 아닌 사용자로 돌아도 서버가 뜨게 하기 위함)"""
+    for base in [os.environ.get("APP_DATA_DIR"), ROOT, Path(tempfile.gettempdir()) / "gapjigi"]:
+        if not base:
+            continue
+        base = Path(base)
+        try:
+            (base / "data").mkdir(parents=True, exist_ok=True)
+            probe = base / "data" / ".write_test"
+            probe.write_text("ok")
+            probe.unlink()
+            return base
+        except OSError:
+            continue
+    return ROOT
+
+
+_BASE = _writable_base()
+CACHE_DIR = _BASE / "cache"
+DATA_DIR = _BASE / "data"
 
 
 def _load_env():
