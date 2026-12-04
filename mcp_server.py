@@ -87,7 +87,7 @@ def judge_statement(statement: Statement, save_history: bool = True) -> dict:
     res["rules"] = RULES
     rid = save_result(res)
     res["id"] = rid
-    base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+    base = (os.environ.get("PUBLIC_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
     res["report_url"] = f"{base}/r/{rid}" if base else f"/r/{rid}"
     return res
 

@@ -42,8 +42,28 @@ mcp_app = mcp_server.mcp.streamable_http_app(streamable_http_path="/mcp", statel
                                              json_response=True, host="0.0.0.0")
 
 
+def _warmup():
+    """서버가 켜지면 자주 쓰는 시세를 미리 불러 캐시를 채운다 (무료 서버는 잠들면 캐시가 지워진다)."""
+    try:
+        d = date.today()
+        board(d)
+        weekly_brief(d)
+        for name in ["깐마늘", "계란", "생물고등어", "청양고추", "쌀"]:
+            key = match_item(name)
+            if key:
+                it = ITEMS[key]
+                wholesale_auction(it, d, DEFAULT_MARKET)
+                wholesale_mid(it, d, DEFAULT_REGION)
+                retail(it, d, DEFAULT_REGION)
+    except Exception as e:  # 미리 불러오기는 실패해도 서버는 계속 뜬다
+        print("warmup 실패:", e)
+
+
 @contextlib.asynccontextmanager
 async def lifespan(app):
+    if os.environ.get("WARMUP", "1") == "1":
+        import threading
+        threading.Thread(target=_warmup, daemon=True).start()
     async with mcp_app.router.lifespan_context(mcp_app):
         yield
 
