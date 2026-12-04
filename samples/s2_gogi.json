@@ -1,0 +1,20 @@
+{
+  "statement_id": "S2-20261127-v2",
+  "store": "샘플 고깃집",
+  "supplier": "B축산",
+  "date": "2026-11-27",
+  "region": "서울",
+  "_note": "이력번호는 공개 판매 페이지에 게시된 실제 유통 번호(2026년 도축분). 가게·업체명은 가상.",
+  "lines": [
+    {"name": "한우 등심 1++", "spec": "1kg", "unit": "kg", "qty": 5, "unit_price": 112000, "trace_no": "002197595723"},
+    {"name": "한우 부채살 1++", "spec": "1kg", "unit": "kg", "qty": 4, "unit_price": 89000, "trace_no": "002196999902"},
+    {"name": "한우 채끝 1++", "spec": "1kg", "unit": "kg", "qty": 3, "unit_price": 128000, "trace_no": "002197002894"},
+    {"name": "한우 차돌박이 1++", "spec": "1kg", "unit": "kg", "qty": 3, "unit_price": 79000, "trace_no": "002192610653"},
+    {"name": "국내산 돼지 삼겹살", "spec": "1kg", "unit": "kg", "qty": 10, "unit_price": 23000},
+    {"name": "미국산 소 갈비살", "spec": "1kg", "unit": "kg", "qty": 3, "unit_price": 32000},
+    {"name": "청상추", "spec": "4kg", "unit": "박스", "qty": 2, "unit_price": 26000},
+    {"name": "깻잎", "spec": "2kg", "unit": "박스", "qty": 1, "unit_price": 30000},
+    {"name": "깐마늘", "spec": "1kg", "unit": "봉", "qty": 3, "unit_price": 11000},
+    {"name": "쌈장", "spec": "14kg", "unit": "통", "qty": 1, "unit_price": 45000}
+  ]
+}

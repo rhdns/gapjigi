@@ -1,0 +1,31 @@
+# 값지기 공개 주소용 Render 설정 (무료 요금제).
+# 키 3개는 여기에 적지 않고 Render 화면의 Environment 에서 직접 넣는다.
+# 빌더에는 https://<서비스이름>.onrender.com/mcp 를 MCP 주소로 등록한다.
+services:
+  - type: web
+    name: gapjigi
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: TZ
+        value: Asia/Seoul
+      - key: PYTHONIOENCODING
+        value: utf-8
+      - key: DAILY_CHAT_LIMIT
+        value: "100"
+      - key: DAILY_OCR_LIMIT
+        value: "30"
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: DATA_GO_KR_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: FOODSAFETY_KEY
+        sync: false

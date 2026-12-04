@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>값지기 · 식당 납품가 확인</title>
+  <meta name="description" content="받은 식자재 거래명세서를 사진 한 장으로 공공 시세·축산물 이력과 대조해 적정가인지 확인해 드려요.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="#/" aria-label="값지기 처음 화면">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#2c4bd6"/>
+          <rect x="8" y="6.5" width="16" height="19" rx="2.5" fill="#fff"/>
+          <path d="M11.5 11h9M11.5 14.5h9M11.5 18h5" stroke="#b9c4f3" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="22.5" cy="22.5" r="5.5" fill="#ff8a3d"/>
+          <path d="M20.2 22.6l1.6 1.6 2.9-3.2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand__name">값지기</span>
+        <span class="brand__desc">식당 납품가 확인</span>
+      </a>
+      <nav class="topnav" aria-label="주 메뉴">
+        <a class="nav-home" href="#/" data-nav="home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>처음</a>
+        <a href="#/check" data-nav="check">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4"/></svg>명세서 확인</a>
+        <a href="#/market" data-nav="market">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-4 3 3 5-6"/></svg>시세</a>
+        <a href="#/ask" data-nav="ask">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H10l-4 4v-4H5z"/></svg>물어보기</a>
+        <a href="#/store" data-nav="store">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.5-4.5h13L20 9M4 9h16M4 9v1.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0V9M5.5 13v6.5h13V13"/></svg>내 가게</a>
+      </nav>
+      <button type="button" class="tool-btn" id="btn-big" aria-pressed="false">글씨 크게</button>
+    </div>
+  </header>
+
+  <main class="page" id="page" tabindex="-1"></main>
+  <div id="overlay"></div>
+  <script src="/assets/icons.js"></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

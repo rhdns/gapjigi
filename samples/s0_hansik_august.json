@@ -1,0 +1,15 @@
+{
+  "statement_id": "S0-20260828",
+  "store": "샘플 한식당",
+  "supplier": "A식자재",
+  "date": "2026-08-28",
+  "region": "서울",
+  "lines": [
+    {"name": "식용유", "spec": "18L", "unit": "통", "qty": 1, "unit_price": 52000},
+    {"name": "진간장", "spec": "13L", "unit": "통", "qty": 1, "unit_price": 29000},
+    {"name": "중력밀가루", "spec": "20kg", "unit": "포", "qty": 1, "unit_price": 19500},
+    {"name": "단무지", "spec": "3kg", "unit": "봉", "qty": 2, "unit_price": 6900},
+    {"name": "고추장", "spec": "14kg", "unit": "통", "qty": 1, "unit_price": 48000},
+    {"name": "대파", "spec": "1kg", "unit": "단", "qty": 10, "unit_price": 2900}
+  ]
+}

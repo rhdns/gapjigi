@@ -1,0 +1,7 @@
+mcp==2.3.0
+fastapi==0.165.0
+uvicorn==0.55.0
+python-multipart==0.0.34
+pydantic==2.14.3
+anthropic==2.14.0
+pytest>=8

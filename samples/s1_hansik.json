@@ -1,0 +1,23 @@
+{
+  "statement_id": "S1-20261127",
+  "store": "샘플 한식당",
+  "supplier": "A식자재",
+  "date": "2026-11-27",
+  "region": "서울",
+  "lines": [
+    {"name": "대파", "spec": "1kg", "unit": "단", "qty": 10, "unit_price": 3200},
+    {"name": "양파", "spec": "15kg", "unit": "망", "qty": 2, "unit_price": 26000},
+    {"name": "깐마늘", "spec": "1kg", "unit": "봉", "qty": 5, "unit_price": 13500},
+    {"name": "청상추", "spec": "4kg", "unit": "박스", "qty": 1, "unit_price": 24000},
+    {"name": "애호박", "spec": "", "unit": "개", "qty": 20, "unit_price": 1900},
+    {"name": "청양고추", "spec": "1kg", "unit": "봉", "qty": 2, "unit_price": 9500},
+    {"name": "쌀(국내산)", "spec": "20kg", "unit": "포", "qty": 2, "unit_price": 66000},
+    {"name": "생물고등어", "spec": "1kg", "unit": "kg", "qty": 5, "unit_price": 8500},
+    {"name": "계란 특란", "spec": "30구", "unit": "판", "qty": 3, "unit_price": 7900},
+    {"name": "식용유", "spec": "18L", "unit": "통", "qty": 1, "unit_price": 62000},
+    {"name": "진간장", "spec": "13L", "unit": "통", "qty": 1, "unit_price": 31500},
+    {"name": "중력밀가루", "spec": "20kg", "unit": "포", "qty": 1, "unit_price": 19500},
+    {"name": "단무지", "spec": "3kg", "unit": "봉", "qty": 2, "unit_price": 7500},
+    {"name": "고추장", "spec": "14kg", "unit": "통", "qty": 1, "unit_price": 52000}
+  ]
+}

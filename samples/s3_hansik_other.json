@@ -1,0 +1,15 @@
+{
+  "statement_id": "S3-20261120",
+  "store": "샘플 한식당",
+  "supplier": "C마트",
+  "date": "2026-11-20",
+  "region": "서울",
+  "lines": [
+    {"name": "대파", "spec": "1kg", "unit": "단", "qty": 5, "unit_price": 2500},
+    {"name": "양파", "spec": "15kg", "unit": "망", "qty": 1, "unit_price": 24000},
+    {"name": "깐마늘", "spec": "1kg", "unit": "봉", "qty": 2, "unit_price": 10500},
+    {"name": "식용유", "spec": "18L", "unit": "통", "qty": 1, "unit_price": 55000},
+    {"name": "진간장", "spec": "13L", "unit": "통", "qty": 1, "unit_price": 29500},
+    {"name": "계란 특란", "spec": "30구", "unit": "판", "qty": 2, "unit_price": 7300}
+  ]
+}
