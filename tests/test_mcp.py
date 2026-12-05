@@ -20,6 +20,12 @@ async def main():
             print("tools:", [t.name for t in tools.tools])
             stmt = json.loads((ROOT / "samples" / "s2_gogi.json").read_text(encoding="utf-8"))
             res = await s.call_tool("judge_statement", {"statement": stmt, "save_history": False})
+            c = res.structured_content or json.loads(res.content[0].text)
+            if "result" in c and "headline" not in c:
+                c = c["result"]
+            print("compact headline:", c["headline"])
+            assert all("ask_supplier" in ln for ln in c["lines"] if ln["verdict"] in ("비쌈", "조금 비쌈") and ln.get("over_pct", 0) >= 5)
+            res = await s.call_tool("judge_statement", {"statement": stmt, "save_history": False, "detail": True})
             data = res.structured_content or json.loads(res.content[0].text)
             if "result" in data and "summary" not in data:
                 data = data["result"]

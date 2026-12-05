@@ -27,13 +27,14 @@ from napum.store import save_result  # noqa: E402
 from napum.trends import price_trend as _trend, weekly_brief as _brief  # noqa: E402
 
 INSTRUCTIONS = """식당 사장님의 식자재 납품 거래명세서를 공공 데이터로 검산하는 도구 모음입니다.
-1) 사장님이 명세서 사진을 주면, 직접 읽거나 read_statement_photo로 품목명·규격·수량·단위·단가·이력번호를 표로 만들어 보여 주고 확인을 받으세요.
-   합계가 맞지 않거나 흐린 줄(uncertain)은 반드시 다시 물어보세요.
-2) 확인된 표로 judge_statement를 호출하세요. 판정 숫자는 도구가 계산하므로 바꾸지 말고 그대로 전달하세요.
-3) 결과는 '요약 → 비싼 줄 → 확인 필요 줄 → 업체에 물어볼 것' 순서로, 근거(출처·날짜)를 함께 보여 주세요.
+1) 대화는 한 번에 끝날 수 있으니, 명세서(사진이나 글)를 받으면 되묻지 말고 바로 judge_statement를 호출하세요.
+   사진은 직접 읽거나 read_statement_photo로 품목명·규격·수량·단위·단가·이력번호를 읽으세요.
+   가게 이름을 모르면 "내 가게", 업체를 모르면 빈칸, 날짜를 모르면 오늘로 두고, 흐린 줄은 결과 끝에 "다시 확인해 주세요"로 알리세요.
+2) 판정·금액은 도구가 계산한 숫자를 바꾸지 말고 그대로 전달하세요. '판정 불가'는 '비교 기준 없음'이라고 말하세요.
+3) 결과는 headline → 비싼 줄(받은 값·적정 상한·근거와 날짜) → 확인 필요 줄 → 업체에 물어볼 말(각 줄의 ask_supplier를 그대로) 순서로 보여 주세요.
 4) 이력번호 문제는 단정하지 말고 '확인이 필요하다'고 안내하세요. 업체를 비난하는 표현은 쓰지 마세요.
-5) 판정 결과의 report_url이 있으면 판정 카드 링크로 함께 주세요.
-6) "요즘 뭐가 올랐어?" 같은 질문에는 weekly_brief, 특정 품목 추이는 price_trend(최근)·long_term_trend(3년)를 쓰세요.
+5) report_url이 있을 때만 "판정 카드: (링크)"로 붙이세요. 없으면 링크 이야기를 하지 마세요.
+6) "요즘 뭐가 올랐어?"는 weekly_brief, 특정 품목 추이는 price_trend(최근)·long_term_trend(3년)를 쓰세요.
 7) "어느 업체가 비싸?"는 supplier_report·compare_suppliers, "이번 달 정리"는 monthly_report, 메뉴 원가는 menu_cost를 쓰세요.
 8) 시세 도구의 day는 비워 두면 오늘로 계산합니다. 명세서 날짜가 있으면 그 날짜를 넣으세요."""
 
@@ -77,9 +78,10 @@ class Menu(BaseModel):
 
 
 @mcp.tool()
-def judge_statement(statement: Statement, save_history: bool = True) -> dict:
-    """거래명세서 전체를 판정한다. 줄마다 적정/조금 비쌈/비쌈/확인 필요/판정 불가와 근거,
-    명세서 요약(더 낸 돈 추정, 판정 가능 비율, 동시 인상 패턴), 업체에 물어볼 질문을 돌려준다."""
+def judge_statement(statement: Statement, save_history: bool = True, detail: bool = False) -> dict:
+    """거래명세서 전체를 판정한다. headline(한 줄 요약), todo(할 일), questions_for_supplier(업체에 보낼 문구),
+    lines(줄마다 판정·적정 상한·근거 시세와 날짜·ask_supplier·why)를 돌려준다.
+    detail=true면 계산 과정 전체(원자료)를 돌려준다. 보통은 false로 두세요."""
     stmt = statement.model_dump()
     if not stmt.get("statement_id"):
         stmt["statement_id"] = f"{stmt['store']}|{stmt['supplier']}|{stmt['date']}|{len(stmt['lines'])}"
@@ -88,8 +90,65 @@ def judge_statement(statement: Statement, save_history: bool = True) -> dict:
     rid = save_result(res)
     res["id"] = rid
     base = (os.environ.get("PUBLIC_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
-    res["report_url"] = f"{base}/r/{rid}" if base else f"/r/{rid}"
-    return res
+    if base:  # 밖에서 열 수 있는 주소가 있을 때만 링크를 준다
+        res["report_url"] = f"{base}/r/{rid}"
+    return res if detail else _compact(res)
+
+
+def _ref_short(refs: dict) -> dict:
+    out = {}
+    for k, label in (("auction", "경락가"), ("mid", "중도매가"), ("retail", "소매가")):
+        r = (refs or {}).get(k)
+        if not r:
+            continue
+        price = r.get("price") or r.get("p50")
+        if price:
+            out[label] = {"price": price, "date": r.get("date") or r.get("period"), "source": r.get("source")}
+    return out
+
+
+def _compact(res: dict) -> dict:
+    """에이전트에게 줄 요약본. 중요한 것(요약·할 일·업체 문구·링크)을 앞에 두고, 업체 문구는 줄마다 붙인다."""
+    s = res["summary"]
+    qs = res.get("questions") or []
+    lines = []
+    for i, r in enumerate(res["results"], 1):
+        ln, v = r["line"], r["verdict"]
+        item = {"no": i, "item": ln["name"], "spec": ln.get("spec"), "qty": ln.get("qty"), "unit_price": ln.get("unit_price"),
+                "verdict": v, "reason": r.get("reason"), "method": r.get("method"), "confidence": r.get("confidence")}
+        if r.get("fair_upper"):
+            item.update(my_price_per_unit=r.get("my_price"), fair_upper=r["fair_upper"], unit=r.get("base_unit"),
+                        over_pct=r.get("vs_fair_pct"), overpay=r.get("overpay"), basis=r.get("fair_basis"))
+        refs = _ref_short(r.get("refs"))
+        if refs:
+            item["refs"] = refs
+        if (r.get("long_term") or {}).get("headline"):
+            item["long_term"] = r["long_term"]["headline"]
+        if r.get("warnings"):
+            item["warnings"] = r["warnings"]
+        if (r.get("trace") or {}).get("found"):
+            t = r["trace"]
+            item["trace"] = {k: t.get(k) for k in ("trace_no", "kind", "sex", "grade", "butchery_date", "butchery_place")}
+        asks = [q for q in qs if q.startswith(ln["name"])]
+        if asks:
+            item["ask_supplier"] = asks
+        if v != "적정" and r.get("steps"):
+            item["why"] = r["steps"]
+        lines.append(item)
+    c = s.get("counts", {})
+    headline = (f"{s['lines']}줄 중 비쌈 {c.get('비쌈', 0)}줄, 조금 비쌈 {c.get('조금 비쌈', 0)}줄, 확인 필요 {c.get('확인 필요', 0)}줄, "
+                f"적정 {c.get('적정', 0)}줄, 비교 기준 없음 {c.get('판정 불가', 0)}줄. "
+                f"더 낸 돈 추정 {s.get('overpay_estimate', 0):,}원 (합계 {s.get('total', 0):,.0f}원 중 {s.get('coverage_pct', 0)}%를 시세로 확인)")
+    out = {"headline": headline}
+    if res.get("report_url"):
+        out["report_url"] = res["report_url"]
+    out.update(todo=res.get("todo"), questions_for_supplier=qs, lines=lines,
+               summary={k: s.get(k) for k in ("store", "supplier", "date", "region", "total", "overpay_estimate",
+                                              "coverage_pct", "counts", "simultaneous_rises", "pattern") if s.get(k) is not None})
+    rc = res.get("recall") or {}
+    out["recall"] = {"matches": rc.get("matches", []), "checked": rc.get("checked_recalls"), "source": rc.get("source")}
+    out["note"] = "판정·금액은 그대로 전달하세요. '판정 불가'는 사장님께 '비교 기준 없음'이라고 말하세요."
+    return out
 
 
 @mcp.tool()
