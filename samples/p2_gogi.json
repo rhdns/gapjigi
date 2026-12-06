@@ -1,0 +1,73 @@
+{
+  "_note": "손글씨 사진 시험용 가상 명세서. 이력번호는 공개 조회되는 실제 한우 번호(채끝은 실제 1+ 암소 → 등급 불일치, 차돌은 3월 도축 → 오래됨), 업체는 가상",
+  "store": "숯불한마당",
+  "supplier": "우리축산",
+  "owner": "박OO",
+  "address": "경기 부천시 오정구",
+  "kind": "축산물",
+  "date": "2026-12-05",
+  "lines": [
+    {
+      "name": "한우등심 1++",
+      "spec": "1kg",
+      "unit": "kg",
+      "qty": 3,
+      "unit_price": 98000,
+      "trace_no": "002197595723",
+      "note": "002197595723"
+    },
+    {
+      "name": "한우채끝 1++",
+      "spec": "1kg",
+      "unit": "kg",
+      "qty": 2,
+      "unit_price": 92000,
+      "trace_no": "002197002894",
+      "note": "002197002894"
+    },
+    {
+      "name": "한우차돌 1++",
+      "spec": "1kg",
+      "unit": "kg",
+      "qty": 2,
+      "unit_price": 52000,
+      "trace_no": "002192610653",
+      "note": "002192610653"
+    },
+    {
+      "name": "돼지삼겹살",
+      "spec": "1kg",
+      "unit": "kg",
+      "qty": 5,
+      "unit_price": 24000
+    },
+    {
+      "name": "돼지목살",
+      "spec": "1kg",
+      "unit": "kg",
+      "qty": 3,
+      "unit_price": 19000
+    },
+    {
+      "name": "깻잎",
+      "spec": "2kg",
+      "unit": "박스",
+      "qty": 1,
+      "unit_price": 18000
+    },
+    {
+      "name": "청상추",
+      "spec": "4kg",
+      "unit": "박스",
+      "qty": 1,
+      "unit_price": 26000
+    },
+    {
+      "name": "쌈장",
+      "spec": "14kg",
+      "unit": "통",
+      "qty": 1,
+      "unit_price": 48000
+    }
+  ]
+}

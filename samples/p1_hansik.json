@@ -1,0 +1,72 @@
+{
+  "_note": "손글씨 사진 시험용 가상 명세서 (make_photo_invoice.py). 실제 거래 아님",
+  "store": "한솥밥상",
+  "supplier": "싱싱청과",
+  "owner": "김OO",
+  "date": "2026-12-05",
+  "lines": [
+    {
+      "name": "대파",
+      "spec": "1단",
+      "unit": "단",
+      "qty": 10,
+      "unit_price": 3200
+    },
+    {
+      "name": "양파",
+      "spec": "15kg",
+      "unit": "망",
+      "qty": 1,
+      "unit_price": 21000
+    },
+    {
+      "name": "깐마늘",
+      "spec": "1kg",
+      "unit": "봉",
+      "qty": 2,
+      "unit_price": 12500
+    },
+    {
+      "name": "청양고추",
+      "spec": "4kg",
+      "unit": "박스",
+      "qty": 1,
+      "unit_price": 38000
+    },
+    {
+      "name": "애호박",
+      "spec": "1개",
+      "unit": "개",
+      "qty": 8,
+      "unit_price": 1900
+    },
+    {
+      "name": "감자",
+      "spec": "20kg",
+      "unit": "박스",
+      "qty": 1,
+      "unit_price": 42000
+    },
+    {
+      "name": "무",
+      "spec": "1개",
+      "unit": "개",
+      "qty": 3,
+      "unit_price": 2000
+    },
+    {
+      "name": "계란",
+      "spec": "30구",
+      "unit": "판",
+      "qty": 2,
+      "unit_price": 7900
+    },
+    {
+      "name": "식용유",
+      "spec": "18L",
+      "unit": "통",
+      "qty": 1,
+      "unit_price": 62000
+    }
+  ]
+}

@@ -357,6 +357,8 @@ def items():
 # ---------------- 예시 (심사·시연용) ----------------
 SAMPLES = ROOT / "samples"
 SAMPLE_LIST = [
+    {"id": "p1_hansik", "title": "한식당 · 싱싱청과 (손글씨)", "desc": "휴대폰으로 찍은 손글씨 거래명세표 9줄", "image": "/samples/p1_hansik_photo.jpg"},
+    {"id": "p2_gogi", "title": "고깃집 · 우리축산 (손글씨)", "desc": "한우 이력번호 3개 · 등급 불일치 포함 8줄", "image": "/samples/p2_gogi_photo.jpg"},
     {"id": "s1_hansik", "title": "한식당 · A식자재", "desc": "채소·쌀·고등어·계란·가공품 14줄", "image": "/samples/s1_hansik.png"},
     {"id": "s2_gogi", "title": "고깃집 · B축산", "desc": "한우 이력번호 4개 포함 10줄", "image": "/samples/s2_gogi.png"},
 ]
@@ -372,7 +374,10 @@ def samples():
     out = []
     for s in SAMPLE_LIST:
         stmt = json.loads((SAMPLES / f"{s['id']}.json").read_text(encoding="utf-8"))
-        out.append(dict(s, statement={k: v for k, v in stmt.items() if not k.startswith("_") and k not in ("store", "statement_id")}))
+        keep = ("name", "spec", "unit", "qty", "unit_price", "trace_no", "origin")
+        clean = {k: v for k, v in stmt.items() if k in ("supplier", "date", "region")}
+        clean["lines"] = [{k: v for k, v in ln.items() if k in keep} for ln in stmt["lines"]]
+        out.append(dict(s, statement=clean))
     return {"samples": out}
 
 
