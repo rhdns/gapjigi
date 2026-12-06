@@ -199,9 +199,47 @@ def chat(req: ChatReq):
     return r
 
 
+_REMOTE_CACHE: dict[str, dict] = {}
+
+
+def _remote_result(rid: str):
+    """빌더에서 돌아가는 값지기 서버가 판정한 결과를 그 서버의 MCP(report_data)로 받아 온다.
+    REMOTE_MCP_URL(예: https://…/mcp)이 있을 때만 쓴다. 결과 ID는 추측할 수 없는 무작위 값이다."""
+    url = os.environ.get("REMOTE_MCP_URL", "").strip()
+    if not url or not re.fullmatch(r"[A-Za-z0-9_-]{6,32}", rid):
+        return None
+    if rid in _REMOTE_CACHE:
+        return _REMOTE_CACHE[rid]
+    import urllib.request
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                       "params": {"name": "report_data", "arguments": {"result_id": rid}}}).encode()
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as resp:
+            txt = resp.read().decode("utf-8")
+        if not txt.lstrip().startswith("{"):  # SSE로 오면 data: 줄만 꺼낸다
+            txt = next(l[5:].strip() for l in txt.splitlines() if l.startswith("data:"))
+        res = json.loads(txt)["result"]
+        data = res.get("structuredContent") or json.loads(res["content"][0]["text"])
+        if "found" not in data and isinstance(data.get("result"), dict):
+            data = data["result"]
+        if not data.get("found"):
+            return None
+        _REMOTE_CACHE[rid] = data["result"]
+        return data["result"]
+    except Exception as e:
+        print("remote result 실패:", rid, e)
+        return None
+
+
+def _find_result(rid: str):
+    return load_result(rid) or _remote_result(rid)
+
+
 @app.get("/api/results/{rid}", summary="저장된 판정 결과(JSON)")
 def get_result(rid: str):
-    r = load_result(rid)
+    r = _find_result(rid)
     if not r:
         raise HTTPException(404, "결과를 찾을 수 없습니다")
     return r
@@ -209,7 +247,7 @@ def get_result(rid: str):
 
 @app.get("/r/{rid}", response_class=HTMLResponse, summary="판정 카드(HTML, 공유용)")
 def report(rid: str):
-    r = load_result(rid)
+    r = _find_result(rid)
     if not r:
         raise HTTPException(404, "결과를 찾을 수 없습니다")
     return render_html(r)

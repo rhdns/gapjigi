@@ -23,7 +23,7 @@ from napum.config import DEFAULT_MARKET, DEFAULT_REGION, RULES  # noqa: E402
 from napum.meat import lookup_trace  # noqa: E402
 from napum.refs import retail, wholesale_auction, wholesale_mid  # noqa: E402
 from napum.statement import judge_statement as _judge  # noqa: E402
-from napum.store import save_result  # noqa: E402
+from napum.store import load_result, save_result  # noqa: E402
 from napum.trends import price_trend as _trend, weekly_brief as _brief  # noqa: E402
 
 INSTRUCTIONS = """식당 사장님의 식자재 납품 거래명세서를 공공 데이터로 검산하는 도구 모음입니다.
@@ -91,7 +91,7 @@ def judge_statement(statement: Statement, save_history: bool = True, detail: boo
     res["id"] = rid
     base = (os.environ.get("PUBLIC_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
     if base:  # 밖에서 열 수 있는 주소가 있을 때만 링크를 준다
-        res["report_url"] = f"{base}/r/{rid}"
+        res["report_url"] = f"{base}/#/r/{rid}"  # 웹 결과 화면 (줄별 근거·업체 문구·원산지 표시판)
     return res if detail else _compact(res)
 
 
@@ -238,6 +238,16 @@ def menu_cost(store: str, menu_name: str, menu: Menu, day: str | None = None, sa
     if save:
         stores.save_menu(store, menu_name, menu.price, ings)
     return _menu_cost(store, {"name": menu_name, "price": menu.price, "ingredients": ings}, _d(day))
+
+
+@mcp.tool()
+def report_data(result_id: str) -> dict:
+    """[웹 화면 전용] 판정 카드 웹 화면이 저장된 판정 결과를 가져갈 때 쓰는 도구. 사장님 질문에 답할 때는 쓰지 마세요."""
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,32}", result_id or ""):
+        return {"found": False}
+    r = load_result(result_id)
+    return {"found": True, "result": r} if r else {"found": False}
 
 
 @mcp.tool()
