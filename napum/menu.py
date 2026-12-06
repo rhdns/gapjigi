@@ -6,8 +6,8 @@ import re
 import sqlite3
 from datetime import date
 
-from .catalog import ITEMS, _norm, match_item
-from .config import DATA_DIR, DEFAULT_REGION
+from .catalog import ITEMS, _norm, looks_like_meat, match_item
+from .config import DATA_DIR, DEFAULT_REGION, RULES
 from .refs import wholesale_mid, retail
 
 # 업계에서 흔히 쓰는 식재료 원가율 기준 (조정 가능)
@@ -62,6 +62,19 @@ def ingredient_cost(store: str, ing: dict, day: date, region: str = DEFAULT_REGI
         out.update(cost=round(need[1] * per, 1), source=f"내 구매 단가 ({pday})",
                    prev_cost=round(need[1] * prev, 1) if prev else None)
         return out
+    if need[0] == "mass" and looks_like_meat(ing["name"]):
+        from .meat import _retail_ref, parse_claim
+        claim = parse_claim(ing["name"])
+        ref = None
+        for reg in (region, "전국"):
+            ref, _g = _retail_ref(claim, claim["grade"], day, reg)
+            if ref:
+                break
+        if ref:
+            per_kg = ref["price"] * RULES["meat_fair_ratio"]
+            out.update(cost=round(need[1] / 1000 * per_kg, 1), estimated=True,
+                       source=f"{ref['source']} {ref['date']} 부위 소매가 {ref['price']:,}원의 {int(RULES['meat_fair_ratio']*100)}% (구매 기록 없음, 추정)")
+            return out
     key = match_item(ing["name"])
     if key and need[0] == "mass" and ITEMS[key].get("base", "kg") == "kg":
         ref = wholesale_mid(ITEMS[key], day, region) or retail(ITEMS[key], day, region)
@@ -82,11 +95,16 @@ def menu_cost(store: str, menu: dict, day: date, region: str = DEFAULT_REGION, p
     cost = sum(i["cost"] or 0 for i in ings)
     prev = sum((i.get("prev_cost") if i.get("prev_cost") is not None else (i["cost"] or 0)) for i in ings)
     price = float(menu["price"])
+    missing = [i["name"] for i in ings if i["cost"] is None]
     ratio = cost / price if price else None
     status = None
-    if ratio is not None:
+    if ratio is not None and not missing:
         status = "양호" if ratio <= COST_RULES["good"] else "주의" if ratio <= COST_RULES["warn"] else "높음"
-    return {"name": menu["name"], "price": price, "cost": round(cost), "cost_ratio_pct": round(ratio * 100, 1) if ratio else None,
-            "status": status, "missing": [i["name"] for i in ings if i["cost"] is None],
+    out_ratio = round(ratio * 100, 1) if ratio and not missing else None
+    return {"name": menu["name"], "price": price, "cost": round(cost), "cost_ratio_pct": out_ratio,
+            "complete": not missing,
+            "partial_note": (f"단가를 모르는 재료({', '.join(missing)})를 뺀 원가 {round(cost):,}원(원가율 {ratio*100:.1f}%)이에요. "
+                             "실제 원가율은 이보다 높아요. 그 재료의 단가를 알려 주거나 명세서를 한 번 판정하면 채워져요.") if missing and ratio else None,
+            "status": status, "missing": missing,
             "cost_change_pct": round((cost / prev - 1) * 100, 1) if prev and cost != prev else 0.0,
             "ingredients": ings, "rule": f"원가율 {int(COST_RULES['good']*100)}% 이하 양호, {int(COST_RULES['warn']*100)}% 이하 주의, 초과 높음"}
