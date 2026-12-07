@@ -442,10 +442,12 @@ async function viewLine(id, i) {
     "비쌈": `${nm} 값은<br><em>비싸요</em>`, "확인 필요": `${nm} 줄은<br><em>확인이 필요해요</em>`,
     "판정 불가": `${nm} 값은<br><em>비교할 기준</em>이 아직 없어요`,
   }[v];
-  const subText = v === "확인 필요" ? "명세서에 적힌 내용과 축산물 이력 기록이 달라요. 업체에 확인해 보세요."
+  const steps = r.steps || [];
+  const traceIssue = /이력/.test(r.reason || "") && !/없음/.test(r.reason || "");
+  const subText = v === "확인 필요"
+    ? (traceIssue ? "명세서에 적힌 내용과 축산물 이력 기록이 달라요. 업체에 확인해 보세요." : "명세서에서 확인할 점이 있어요. 업체에 확인해 보세요.")
     : prettyDates(steps.length ? steps[steps.length - 1].replace(/^결론: [^—]+— /, "").replace(/^결론: /, "") : r.reason || "");
   const qs = (res.questions || []).filter((q) => q.startsWith(l.name));
-  const steps = r.steps || [];
   const facts = [];
   if (r.vs_last) facts.push(["같은 업체 지난번", `${fmtDate(r.vs_last.date)} ${won(r.vs_last.unit_price)}원 → 이번 ${arrow(r.vs_last.change_pct)}`]);
   if (r.cheaper_elsewhere) { const c = r.cheaper_elsewhere; facts.push(["더 싼 곳", `${fmtDate(c.date)} ${esc(c.supplier || "")} ${won(c.unit_price)}원`]); }
