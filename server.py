@@ -202,35 +202,72 @@ def chat(req: ChatReq):
 _REMOTE_CACHE: dict[str, dict] = {}
 
 
+def _mcp_post(url: str, payload: dict, headers: dict, timeout=40):
+    """MCP Streamable HTTP로 JSON-RPC 한 건을 보낸다 → (응답 JSON 또는 None, 응답 헤더)."""
+    import urllib.request
+    h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", **headers}
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers=h)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        txt = resp.read().decode("utf-8")
+        rh = {k.lower(): v for k, v in resp.headers.items()}
+    if not txt.strip():
+        return None, rh
+    if not txt.lstrip().startswith("{"):  # SSE로 오면 data: 줄만 꺼낸다
+        txt = next(l[5:].strip() for l in txt.splitlines() if l.startswith("data:"))
+    return json.loads(txt), rh
+
+
 def _remote_result(rid: str):
-    """빌더에서 돌아가는 값지기 서버가 판정한 결과를 그 서버의 MCP(report_data)로 받아 온다.
-    REMOTE_MCP_URL(예: https://…/mcp)이 있을 때만 쓴다. 결과 ID는 추측할 수 없는 무작위 값이다."""
+    """빌더에서 돌아가는 값지기 서버가 판정한 결과를 그 서버의 MCP 도구(report_data)로 받아 온다.
+    REMOTE_MCP_URL(…/mcp)이 있을 때만 쓰고, REMOTE_MCP_KEY가 있으면 x-api-key 헤더로 보낸다.
+    바로 부르기가 실패하면 initialize → notifications/initialized → tools/call 순서로 다시 시도한다."""
     url = os.environ.get("REMOTE_MCP_URL", "").strip()
     if not url or not re.fullmatch(r"[A-Za-z0-9_-]{6,32}", rid):
         return None
     if rid in _REMOTE_CACHE:
         return _REMOTE_CACHE[rid]
-    import urllib.request
-    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                       "params": {"name": "report_data", "arguments": {"result_id": rid}}}).encode()
-    req = urllib.request.Request(url, data=body, method="POST", headers={
-        "Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
-    try:
-        with urllib.request.urlopen(req, timeout=40) as resp:
-            txt = resp.read().decode("utf-8")
-        if not txt.lstrip().startswith("{"):  # SSE로 오면 data: 줄만 꺼낸다
-            txt = next(l[5:].strip() for l in txt.splitlines() if l.startswith("data:"))
-        res = json.loads(txt)["result"]
+    key = os.environ.get("REMOTE_MCP_KEY", "").strip()
+    base = {"x-api-key": key} if key else {}
+    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "report_data", "arguments": {"result_id": rid}}}
+
+    def parse(d):
+        if not d or "result" not in d:
+            return None
+        res = d["result"]
         data = res.get("structuredContent") or json.loads(res["content"][0]["text"])
         if "found" not in data and isinstance(data.get("result"), dict):
             data = data["result"]
-        if not data.get("found"):
-            return None
-        _REMOTE_CACHE[rid] = data["result"]
-        return data["result"]
+        return data
+
+    data = None
+    try:
+        data = parse(_mcp_post(url, call, base)[0])
     except Exception as e:
-        print("remote result 실패:", rid, e)
+        print("remote result 바로 부르기 실패, 연결 절차로 재시도:", e)
+    if data is None:
+        try:
+            init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                    "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                               "clientInfo": {"name": "gapjigi-web", "version": "1.0"}}}
+            _, rh = _mcp_post(url, init, base)
+            h = dict(base)
+            if rh.get("mcp-session-id"):
+                h["mcp-session-id"] = rh["mcp-session-id"]
+            if rh.get("mcp-protocol-version"):
+                h["mcp-protocol-version"] = rh["mcp-protocol-version"]
+            try:
+                _mcp_post(url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, h)
+            except Exception:
+                pass  # 알림은 202·빈 응답일 수 있다
+            data = parse(_mcp_post(url, call, h)[0])
+        except Exception as e:
+            print("remote result 실패:", rid, e)
+            return None
+    if not data or not data.get("found"):
         return None
+    _REMOTE_CACHE[rid] = data["result"]
+    return data["result"]
 
 
 def _find_result(rid: str):

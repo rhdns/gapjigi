@@ -29,3 +29,8 @@ services:
         sync: false
       - key: FOODSAFETY_KEY
         sync: false
+      # 빌더에서 돌아가는 값지기 서버의 MCP 주소와 그 서버를 부를 수 있는 API 키 (판정 카드 결과를 받아 옴)
+      - key: REMOTE_MCP_URL
+        sync: false
+      - key: REMOTE_MCP_KEY
+        sync: false
