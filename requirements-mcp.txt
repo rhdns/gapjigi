@@ -1,0 +1,4 @@
+# 빌더 호스팅 MCP 서버(mcp_app.py)용 — 외부 모델 SDK(anthropic)는 넣지 않는다.
+mcp==2.3.0
+uvicorn==0.55.0
+pydantic==2.14.3

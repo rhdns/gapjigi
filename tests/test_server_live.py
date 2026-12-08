@@ -83,7 +83,7 @@ async def mcp_check():
         async with ClientSession(streams[0], streams[1]) as sess:
             await sess.initialize()
             tools = [t.name for t in (await sess.list_tools()).tools]
-            check("mcp tools", len(tools) >= 13, tools)
+            check("mcp tools", len(tools) >= 12, tools)
             out = await sess.call_tool("long_term_trend", {"item": "쌀", "day": "2026-11-30"})
             d = out.structured_content or json.loads(out.content[0].text)
             check("mcp long_term_trend", d.get("available"), d.get("headline"))

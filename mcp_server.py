@@ -5,7 +5,6 @@
   python mcp_server.py --http 8000   # streamable HTTP (/mcp)
 """
 import argparse
-import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -23,17 +22,17 @@ from napum.config import DEFAULT_MARKET, DEFAULT_REGION, RULES  # noqa: E402
 from napum.meat import lookup_trace  # noqa: E402
 from napum.refs import retail, wholesale_auction, wholesale_mid  # noqa: E402
 from napum.statement import judge_statement as _judge  # noqa: E402
-from napum.store import load_result, save_result  # noqa: E402
+from napum.store import save_result  # noqa: E402
 from napum.trends import price_trend as _trend, weekly_brief as _brief  # noqa: E402
 
 INSTRUCTIONS = """식당 사장님의 식자재 납품 거래명세서를 공공 데이터로 검산하는 도구 모음입니다.
 1) 대화는 한 번에 끝날 수 있으니, 명세서(사진이나 글)를 받으면 되묻지 말고 바로 judge_statement를 호출하세요.
-   사진은 직접 읽거나 read_statement_photo로 품목명·규격·수량·단위·단가·이력번호를 읽으세요.
+   사진은 직접 읽어 품목명·규격·수량·단위·단가·이력번호를 표로 만드세요.
    가게 이름을 모르면 "내 가게", 업체를 모르면 빈칸, 날짜를 모르면 오늘로 두고, 흐린 줄은 결과 끝에 "다시 확인해 주세요"로 알리세요.
 2) 판정·금액은 도구가 계산한 숫자를 바꾸지 말고 그대로 전달하세요. '판정 불가'는 '비교 기준 없음'이라고 말하세요.
 3) 결과는 headline → 비싼 줄(받은 값·적정 상한·근거와 날짜) → 확인 필요 줄 → 업체에 물어볼 말(각 줄의 ask_supplier를 그대로) 순서로 보여 주세요.
 4) 이력번호 문제는 단정하지 말고 '확인이 필요하다'고 안내하세요. 업체를 비난하는 표현은 쓰지 마세요.
-5) report_url이 있을 때만 "판정 카드: (링크)"로 붙이세요. 없으면 링크 이야기를 하지 마세요.
+5) 결과에 없는 링크나 웹 주소는 만들어 내지 마세요.
 6) "요즘 뭐가 올랐어?"는 weekly_brief, 특정 품목 추이는 price_trend(최근)·long_term_trend(3년)를 쓰세요.
 7) "어느 업체가 비싸?"는 supplier_report·compare_suppliers, "이번 달 정리"는 monthly_report, 메뉴 원가는 menu_cost를 쓰세요.
 8) 시세 도구의 day는 비워 두면 오늘로 계산합니다. 명세서 날짜가 있으면 그 날짜를 넣으세요."""
@@ -89,9 +88,6 @@ def judge_statement(statement: Statement, save_history: bool = True, detail: boo
     res["rules"] = RULES
     rid = save_result(res)
     res["id"] = rid
-    base = (os.environ.get("PUBLIC_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
-    if base:  # 밖에서 열 수 있는 주소가 있을 때만 링크를 준다
-        res["report_url"] = f"{base}/#/r/{rid}"  # 웹 결과 화면 (줄별 근거·업체 문구·원산지 표시판)
     return res if detail else _compact(res)
 
 
@@ -108,7 +104,7 @@ def _ref_short(refs: dict) -> dict:
 
 
 def _compact(res: dict) -> dict:
-    """에이전트에게 줄 요약본. 중요한 것(요약·할 일·업체 문구·링크)을 앞에 두고, 업체 문구는 줄마다 붙인다."""
+    """에이전트에게 줄 요약본. 중요한 것(요약·할 일·업체 문구)을 앞에 두고, 업체 문구는 줄마다 붙인다."""
     s = res["summary"]
     qs = res.get("questions") or []
     lines = []
@@ -140,8 +136,6 @@ def _compact(res: dict) -> dict:
                 f"적정 {c.get('적정', 0)}줄, 비교 기준 없음 {c.get('판정 불가', 0)}줄. "
                 f"더 낸 돈 추정 {s.get('overpay_estimate', 0):,}원 (합계 {s.get('total', 0):,.0f}원 중 {s.get('coverage_pct', 0)}%를 시세로 확인)")
     out = {"headline": headline}
-    if res.get("report_url"):
-        out["report_url"] = res["report_url"]
     out.update(todo=res.get("todo"), questions_for_supplier=qs, lines=lines,
                summary={k: s.get(k) for k in ("store", "supplier", "date", "region", "total", "overpay_estimate",
                                               "coverage_pct", "counts", "simultaneous_rises", "pattern") if s.get(k) is not None})
@@ -193,18 +187,6 @@ def weekly_brief(day: str | None = None, region: str = DEFAULT_REGION) -> dict:
 
 
 @mcp.tool()
-def read_statement_photo(image_base64: str, media_type: str = "image/jpeg") -> dict:
-    """거래명세서 사진(base64)을 품목표로 읽는다. 결과는 사장님 확인 후 judge_statement에 넘긴다.
-    빌더 모델이 직접 사진을 읽을 수 있으면 이 도구 없이 표를 만들어도 된다."""
-    import base64
-    from napum import limits
-    from napum.ocr import read_statement_image
-    if not limits.take("ocr"):
-        return {"ok": False, "error": "오늘 사진 읽기 횟수를 다 썼어요. 사진 속 품목을 직접 표로 만들어 judge_statement에 넘기세요."}
-    return read_statement_image(base64.b64decode(image_base64), media_type)
-
-
-@mcp.tool()
 def long_term_trend(item: str, day: str | None = None, region: str = DEFAULT_REGION) -> dict:
     """품목의 3년 월별 중도매가 추이와 '작년 이맘때 대비', '평년 대비' 변화율."""
     key = match_item(item)
@@ -238,16 +220,6 @@ def menu_cost(store: str, menu_name: str, menu: Menu, day: str | None = None, sa
     if save:
         stores.save_menu(store, menu_name, menu.price, ings)
     return _menu_cost(store, {"name": menu_name, "price": menu.price, "ingredients": ings}, _d(day))
-
-
-@mcp.tool()
-def report_data(result_id: str) -> dict:
-    """[웹 화면 전용] 판정 카드 웹 화면이 저장된 판정 결과를 가져갈 때 쓰는 도구. 사장님 질문에 답할 때는 쓰지 마세요."""
-    import re
-    if not re.fullmatch(r"[A-Za-z0-9_-]{6,32}", result_id or ""):
-        return {"found": False}
-    r = load_result(result_id)
-    return {"found": True, "result": r} if r else {"found": False}
 
 
 @mcp.tool()

@@ -44,12 +44,12 @@ python tests/test_server_live.py              # 떠 있는 서버에 REST·MCP �
 - `samples/s2_gogi.json`: 실제 유통 중인 2026년 한우 이력번호(공개 판매 페이지 게시분)로 등급 불일치·오래된 번호 검증
 - `samples/*.png`: 사진 판독 시연용 가상 명세서 이미지 (`make_statement_image.py`로 생성)
 
-## MCP 도구 (13개)
-`judge_statement`, `read_statement_photo`, `market_price`, `price_trend`, `long_term_trend`, `weekly_brief`, `check_trace`,
+## MCP 도구 (12개)
+`judge_statement`, `market_price`, `price_trend`, `long_term_trend`, `weekly_brief`, `check_trace`,
 `purchase_history`, `compare_suppliers`, `supplier_report`, `monthly_report`, `menu_cost`, `supported_items`
 
 ## 신뢰성 설계
-- 판정 숫자는 코드가 계산, LLM은 사진 판독·설명만 → 재실행해도 같은 결과
+- 판정 숫자는 코드가 계산, LLM은 사진 판독·설명만 (MCP 서버는 외부 모델 API를 부르지 않음 — 사진은 빌더 에이전트 모델이 직접 읽음) → 재실행해도 같은 결과
 - API 응답 캐시: 지난 날짜는 영구, 최근 2일은 3시간 뒤 갱신, 빈 응답은 저장 안 함
 - 품목별로 값이 있는 가장 가까운 날을 찾음 (주말·공휴일 대응)
 - 같은 명세서는 이력에 한 번만 저장
