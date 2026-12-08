@@ -59,7 +59,7 @@ class Line(BaseModel):
 class Statement(BaseModel):
     store: str = Field(description="가게 이름 또는 ID (구매 이력 구분용)")
     supplier: str = Field("", description="납품 업체명")
-    date: str = Field(description="명세서 날짜 YYYY-MM-DD")
+    date: str | None = Field(None, description="명세서 날짜 YYYY-MM-DD. 모르면 비워 두세요(오늘로 계산)")
     region: str | None = Field(None, description="시세 지역 (서울, 부산, 대구, 광주, 대전 등). 비우면 가게 지역 또는 서울")
     statement_id: str | None = Field(None, description="같은 명세서를 두 번 저장하지 않기 위한 ID")
     lines: list[Line] = Field(min_length=1, max_length=200)
@@ -82,6 +82,8 @@ def judge_statement(statement: Statement, save_history: bool = True, detail: boo
     lines(줄마다 판정·적정 상한·근거 시세와 날짜·ask_supplier·why)를 돌려준다.
     detail=true면 계산 과정 전체(원자료)를 돌려준다. 보통은 false로 두세요."""
     stmt = statement.model_dump()
+    if not stmt.get("date"):
+        stmt["date"] = _d(None).isoformat()
     if not stmt.get("statement_id"):
         stmt["statement_id"] = f"{stmt['store']}|{stmt['supplier']}|{stmt['date']}|{len(stmt['lines'])}"
     res = _judge(stmt, save=save_history)
@@ -124,7 +126,7 @@ def _compact(res: dict) -> dict:
             item["warnings"] = r["warnings"]
         if (r.get("trace") or {}).get("found"):
             t = r["trace"]
-            item["trace"] = {k: t.get(k) for k in ("trace_no", "kind", "sex", "grade", "butchery_date", "butchery_place")}
+            item["trace"] = {k: t.get(k) for k in ("trace_no", "kind", "sex", "grade", "butchery_date", "butchery_place", "note") if t.get(k)}
         asks = [q for q in qs if q.startswith(ln["name"])]
         if asks:
             item["ask_supplier"] = asks

@@ -68,6 +68,9 @@ def lookup_trace(no: str):
         return {"found": False, "error": str(e), "trace_no": no}
     info = _summarize_trace(items)
     info["trace_no"] = no
+    cached = next((it["_cached_at"] for it in items if it.get("_cached_at")), None)
+    if cached:  # 이력제 서버가 응답하지 않아 예전에 조회해 둔 결과를 썼다
+        info["note"] = f"이력제 서버가 응답하지 않아 {cached}에 조회해 둔 결과를 썼어요"
     if no.upper().startswith("L") and items:
         try:
             comp = sources.trace_option(no, 9)

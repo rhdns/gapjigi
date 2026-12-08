@@ -139,6 +139,7 @@ def judge(statement: Statement, save_history: bool = True):
     stmt = statement.model_dump()
     stmt["store_name"] = s["name"]
     stmt["region"] = statement.region or s["region"]
+    stmt["date"] = _day(stmt.get("date")).isoformat()
     if not stmt.get("statement_id"):
         stmt["statement_id"] = f"{stmt['supplier']}|{stmt['date']}|{len(stmt['lines'])}|{sum(l['unit_price'] * l['qty'] for l in stmt['lines']):.0f}"
     _day(stmt["date"])
@@ -155,6 +156,7 @@ def judge_stream(statement: Statement, save_history: bool = True):
     stmt = statement.model_dump()
     stmt["store_name"] = s["name"]
     stmt["region"] = statement.region or s["region"]
+    stmt["date"] = _day(stmt.get("date")).isoformat()
     if not stmt.get("statement_id"):
         stmt["statement_id"] = f"{stmt['supplier']}|{stmt['date']}|{len(stmt['lines'])}|{sum(l['unit_price'] * l['qty'] for l in stmt['lines']):.0f}"
     _day(stmt["date"])

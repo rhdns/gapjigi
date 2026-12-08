@@ -1,0 +1,57 @@
+{
+ "saved_at": "2026-12-06",
+ "source": "축산물품질평가원 이력조회 API (개인정보 필드 제외)",
+ "items": [
+  {
+   "birthYmd": "20240218",
+   "cattleNo": "410002197002894",
+   "infoType": "1",
+   "lsTypeNm": "한우",
+   "lsdYmd": "20261009",
+   "monthDiff": "0",
+   "sexNm": "암",
+   "traceNoType": "CATTLE|CATTLE_NO"
+  },
+  {
+   "infoType": "2",
+   "regType": "전산등록",
+   "regYmd": "20240219",
+   "traceNoType": "CATTLE|CATTLE_NO"
+  },
+  {
+   "infoType": "2",
+   "regType": "도축출하",
+   "regYmd": "20261028",
+   "traceNoType": "CATTLE|CATTLE_NO"
+  },
+  {
+   "butcheryPlaceAddr": "경기도 부천시 오정구 송내대로518번길",
+   "butcheryPlaceNm": "농협 부천축산물공판장",
+   "butcheryYmd": "20261028",
+   "gradeNm": "1+",
+   "infoType": "3",
+   "inspectPassYn": "합격",
+   "traceNoType": "CATTLE|CATTLE_NO",
+   "weight": "407"
+  },
+  {
+   "infoType": "4",
+   "processPlaceAddr": "경기도 광주시 초월읍 경수길100번길",
+   "processPlaceNm": "주식회사 사철",
+   "traceNoType": "CATTLE|CATTLE_NO"
+  },
+  {
+   "infoType": "5",
+   "injectionYmd": "20260910",
+   "injectiondayCnt": "접종 후 48일 경과",
+   "traceNoType": "CATTLE|CATTLE_NO",
+   "vaccineorder": "6차"
+  },
+  {
+   "infoType": "7",
+   "inspectDt": "20260909",
+   "inspectYn": "음성",
+   "traceNoType": "CATTLE|CATTLE_NO"
+  }
+ ]
+}
