@@ -260,7 +260,7 @@ async function viewCheck() {
   $$(".sample").forEach((b) => b.addEventListener("click", async () => {
     const s = samples[+b.dataset.i];
     const blob = await fetch(s.image).then((r) => r.blob());
-    readPhoto(new File([blob], `${s.id}.png`, { type: "image/png" }), s.statement);
+    readPhoto(new File([blob], s.image.split("/").pop(), { type: blob.type || "image/jpeg" }), s.statement);
   }));
   $("#manual").addEventListener("click", () => { state.draft = { supplier: "", date: today(), lines: [blankLine(), blankLine(), blankLine()], check: null }; location.hash = "#/check/edit"; });
 }

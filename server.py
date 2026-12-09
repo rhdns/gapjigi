@@ -117,6 +117,19 @@ def get_store(store: str):
 
 
 # ---------------- 명세서 ----------------
+def _sniff_image(data: bytes) -> str | None:
+    """파일 앞부분으로 실제 형식을 본다 (브라우저가 붙인 형식이 틀려도 판독되게)."""
+    if data[:3] == bytes.fromhex("ffd8ff"):
+        return "image/jpeg"
+    if data[:8] == bytes.fromhex("89504e470d0a1a0a"):
+        return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    return None
+
+
 @app.post("/api/statements/read", summary="명세서 사진 → 품목표 (확인 화면용)")
 async def read_photo(image: UploadFile = File(...)):
     data = await image.read()
@@ -127,7 +140,7 @@ async def read_photo(image: UploadFile = File(...)):
     if not limits.take("ocr"):
         raise HTTPException(429, "오늘 사진 읽기 횟수를 다 썼어요. 예시 명세서로 확인해 보세요")
     from napum.ocr import read_statement_image
-    res = read_statement_image(data, image.content_type)
+    res = read_statement_image(data, _sniff_image(data) or image.content_type)
     if not res["ok"]:
         raise HTTPException(502, res["error"])
     return res
