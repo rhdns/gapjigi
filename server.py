@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field  # noqa: E402
 
 import mcp_server  # noqa: E402
 from mcp_server import Ingredient, Menu, Statement  # noqa: E402
-from napum import history, insights, limits, stores  # noqa: E402
+from napum import agent, history, insights, limits, stores  # noqa: E402
 from napum.catalog import ITEMS, match_item  # noqa: E402
 from napum.config import DEFAULT_MARKET, DEFAULT_REGION, RULES  # noqa: E402
 from napum.meat import lookup_trace  # noqa: E402
@@ -98,7 +98,8 @@ def _item_key(item: str) -> str:
 # ---------------- 기본 ----------------
 @app.get("/api/health")
 def health():
-    return {"ok": True, "items": len(ITEMS), "rules": RULES, "menu_rules": COST_RULES}
+    return {"ok": True, "items": len(ITEMS), "rules": RULES, "menu_rules": COST_RULES,
+            "ai": agent.enabled()}  # False면 화면이 사진 읽기·물어보기를 숨긴다
 
 
 class NewStore(BaseModel):
@@ -131,12 +132,14 @@ def _sniff_image(data: bytes) -> str | None:
 
 
 @app.post("/api/statements/read", summary="명세서 사진 → 품목표 (확인 화면용)")
-async def read_photo(image: UploadFile = File(...)):
-    data = await image.read()
+def read_photo(image: UploadFile = File(...)):
+    data = image.file.read()
     if len(data) > MAX_IMAGE:
         raise HTTPException(413, "사진은 10MB 이하로 올려 주세요")
     if not (image.content_type or "").startswith("image/"):
         raise HTTPException(415, "이미지 파일만 올릴 수 있어요")
+    if not agent.enabled():
+        raise HTTPException(503, "지금은 사진 읽기를 쓸 수 없어요. 직접 입력해 주세요")
     if not limits.take("ocr"):
         raise HTTPException(429, "오늘 사진 읽기 횟수를 다 썼어요. 예시 명세서로 확인해 보세요")
     from napum.ocr import read_statement_image
@@ -203,8 +206,10 @@ class ChatReq(BaseModel):
     messages: list[ChatMsg] = Field(min_length=1, max_length=20)
 
 
-@app.post("/api/chat", summary="물어보기: 값지기 도구를 쓰는 AI 상담")
+@app.post("/api/chat", summary="물어보기: 빌더의 값지기 에이전트가 답한다")
 def chat(req: ChatReq):
+    if not agent.enabled():
+        raise HTTPException(503, "지금은 물어보기를 쓸 수 없어요")
     if not limits.take("chat"):
         raise HTTPException(429, "오늘 물어보기 횟수를 다 썼어요. 내일 다시 물어봐 주세요")
     from napum.chat import ask

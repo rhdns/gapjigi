@@ -1,4 +1,4 @@
-"""실시간 판정 스트림과 물어보기 API를 떠 있는 서버로 확인한다 (물어보기는 Claude 호출 비용이 든다)."""
+"""실시간 판정 스트림과 물어보기 API를 떠 있는 서버로 확인한다 (물어보기는 빌더 크레딧을 쓴다)."""
 import json
 import sys
 import time
@@ -29,4 +29,4 @@ with post("/api/statements/judge/stream", stmt) as r:
             print(ev["type"], ev.get("id"), ev.get("detail", ""))
 t0 = time.time()
 r = json.loads(post("/api/chat", {"store": store, "messages": [{"role": "user", "content": "방금 B축산 명세서에서 뭘 확인해야 해?"}]}).read())
-print(f"chat {time.time() - t0:.1f}s sources={r['sources']}\n{r['reply']}")
+print(f"chat {time.time() - t0:.1f}s\n{r['reply']}")

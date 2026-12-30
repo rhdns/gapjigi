@@ -8,7 +8,7 @@
 | 한우(부위·등급)·돼지·수입육·닭 | 이력번호로 품종·등급·도축일 검증 + 부위별 소매가 대비 비율 + 도체 경락가 참고 | 축산물품질평가원 통합이력·등급별 경락가, KAMIS 소매가격 |
 | 가공품 등 공공 시세 없는 품목 | 이 가게의 과거 구매 단가 대비 인상률, 동시 인상 패턴, 회수 제품 이름 대조 | 가게별 구매 이력(SQLite), 식품안전나라 회수정보 |
 
-부가 기능: 명세서 사진 판독(Claude 비전, 표준 품목명 추출), 업체에 물어볼 질문, 원산지 표시판 초안, 판정 신뢰도,
+부가 기능: 명세서 사진 판독(빌더의 값지기 에이전트, 표준 품목명 추출), 업체에 물어볼 질문, 원산지 표시판 초안, 판정 신뢰도,
 최근 추이(7~90일)·장기 추이(3년, 작년·평년 대비), 주간 장보기 브리프, 업체 성적표(A~D), 업체별 같은 품목 단가 비교,
 월간 리포트, 메뉴 원가율(내 구매가 기준, 원가 상승 알림), 판정 카드 공유 링크, 가게 키 기반 접근 제어.
 
@@ -33,6 +33,7 @@ python run.py samples/s1_hansik.json --html out.html   # 명령줄 판정 + 판�
 ## 테스트
 ```
 python -m pytest tests/test_engine.py -q      # 단위 테스트 49개 (네트워크 불필요)
+python -m pytest tests/test_no_history.py -q  # MCP가 손님 자료를 남기거나 섞지 않는지 (네트워크 불필요)
 python tests/coverage_check.py 2026-11-27     # 카탈로그 96종 실데이터 연결 점검
 python tests/calibrate.py 2026-11-30          # 판정 기준 검증 보고서 생성 → docs/기준검증.md
 python tests/test_mcp.py                      # MCP stdio 도구 호출
@@ -44,9 +45,11 @@ python tests/test_server_live.py              # 떠 있는 서버에 REST·MCP �
 - `samples/s2_gogi.json`: 실제 유통 중인 2026년 한우 이력번호(공개 판매 페이지 게시분)로 등급 불일치·오래된 번호 검증
 - `samples/*.png`: 사진 판독 시연용 가상 명세서 이미지 (`make_statement_image.py`로 생성)
 
-## MCP 도구 (12개)
-`judge_statement`, `market_price`, `price_trend`, `long_term_trend`, `weekly_brief`, `check_trace`,
-`purchase_history`, `compare_suppliers`, `supplier_report`, `monthly_report`, `menu_cost`, `supported_items`
+## MCP 도구 (8개)
+`judge_statement`, `market_price`, `price_trend`, `long_term_trend`, `weekly_brief`, `check_trace`, `menu_cost`, `supported_items`
+
+여러 식당이 같은 MCP 서버를 함께 쓰므로, MCP 도구는 명세서·구매 단가·메뉴를 저장하거나 불러오지 않는다.
+구매 이력·업체 성적표·월간 리포트는 가게 키로 구분하는 웹 화면에서만 쓴다 (`tests/test_no_history.py`로 확인).
 
 ## 신뢰성 설계
 - 판정 숫자는 코드가 계산, LLM은 사진 판독·설명만 (MCP 서버는 외부 모델 API를 부르지 않음 — 사진은 빌더 에이전트 모델이 직접 읽음) → 재실행해도 같은 결과
@@ -76,7 +79,9 @@ napum/menu.py         메뉴 원가율
 napum/stores.py       가게 키 발급·메뉴 저장
 napum/recall.py       회수 제품 대조
 napum/origin.py       원산지 표시판 초안
-napum/ocr.py          명세서 사진 판독 (Claude, 구조화 출력)
+napum/ocr.py          명세서 사진 판독 (빌더 에이전트 답의 형식 확인·합계 검산)
+napum/chat.py         물어보기 (가게 기록 요약을 붙여 빌더 에이전트에 질문)
+napum/agent.py        빌더 에이전트 호출. 이 저장소는 모델 API를 직접 부르지 않는다
 napum/statement.py    명세서 전체 판정·요약·질문
 napum/store.py        결과 저장·공유 링크
 napum/report_html.py  판정 카드 HTML

@@ -1,5 +1,8 @@
 """식당 납품 명세서 판정 MCP 서버.
 
+여러 식당이 같은 서버를 함께 쓰므로 MCP 도구는 손님 자료(명세서·구매 단가·메뉴)를 저장하지도, 불러오지도 않는다.
+구매 이력·업체 성적표·월간 리포트는 추측할 수 없는 가게 키로 구분하는 웹 화면(server.py)에서만 쓴다.
+
 실행:
   python mcp_server.py               # stdio
   python mcp_server.py --http 8000   # streamable HTTP (/mcp)
@@ -14,7 +17,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pydantic import BaseModel, Field  # noqa: E402
 from mcp.server import MCPServer  # noqa: E402
 
-from napum import history, insights, stores  # noqa: E402
 from napum.menu import menu_cost as _menu_cost  # noqa: E402
 from napum.trends import long_term as _long  # noqa: E402
 from napum.catalog import ITEMS, match_item  # noqa: E402
@@ -22,20 +24,25 @@ from napum.config import DEFAULT_MARKET, DEFAULT_REGION, RULES  # noqa: E402
 from napum.meat import lookup_trace  # noqa: E402
 from napum.refs import retail, wholesale_auction, wholesale_mid  # noqa: E402
 from napum.statement import judge_statement as _judge  # noqa: E402
-from napum.store import save_result  # noqa: E402
 from napum.trends import price_trend as _trend, weekly_brief as _brief  # noqa: E402
 
 INSTRUCTIONS = """식당 사장님의 식자재 납품 거래명세서를 공공 데이터로 검산하는 도구 모음입니다.
 1) 대화는 한 번에 끝날 수 있으니, 명세서(사진이나 글)를 받으면 되묻지 말고 바로 judge_statement를 호출하세요.
    사진은 직접 읽어 품목명·규격·수량·단위·단가·이력번호를 표로 만드세요.
-   가게 이름을 모르면 "내 가게", 업체를 모르면 빈칸, 날짜를 모르면 오늘로 두고, 흐린 줄은 결과 끝에 "다시 확인해 주세요"로 알리세요.
+   업체를 모르면 빈칸, 날짜를 모르면 오늘로 두고, 흐린 줄은 결과 끝에 "다시 확인해 주세요"로 알리세요.
 2) 판정·금액은 도구가 계산한 숫자를 바꾸지 말고 그대로 전달하세요. '판정 불가'는 '비교 기준 없음'이라고 말하세요.
 3) 결과는 headline → 비싼 줄(받은 값·적정 상한·근거와 날짜) → 확인 필요 줄 → 업체에 물어볼 말(각 줄의 ask_supplier를 그대로) 순서로 보여 주세요.
 4) 이력번호 문제는 단정하지 말고 '확인이 필요하다'고 안내하세요. 업체를 비난하는 표현은 쓰지 마세요.
 5) 결과에 없는 링크나 웹 주소는 만들어 내지 마세요.
 6) "요즘 뭐가 올랐어?"는 weekly_brief, 특정 품목 추이는 price_trend(최근)·long_term_trend(3년)를 쓰세요.
-7) "어느 업체가 비싸?"는 supplier_report·compare_suppliers, "이번 달 정리"는 monthly_report, 메뉴 원가는 menu_cost를 쓰세요.
-8) 시세 도구의 day는 비워 두면 오늘로 계산합니다. 명세서 날짜가 있으면 그 날짜를 넣으세요."""
+7) 메뉴 원가는 menu_cost를 쓰세요.
+8) 시세 도구의 day는 비워 두면 오늘로 계산합니다. 명세서 날짜가 있으면 그 날짜를 넣으세요.
+9) 명세서와 구매 기록은 저장하지 않습니다. "저장했다", "다음부터 비교해 드린다"고 말하지 마세요.
+   지난 구매가 비교, 업체 성적표, 월간 정리를 물으면 기록을 저장하지 않아 할 수 없다고 안내하세요."""
+
+# 구매 이력 조회에 넘기는 빈 임시 DB: 부를 때마다 새로 만들어지고 바로 사라진다
+NO_HISTORY = ":memory:"
+
 
 def _d(day: str | None) -> date:
     """YYYY-MM-DD 문자열 → 날짜. 비우면 오늘(서버 시간대 Asia/Seoul)."""
@@ -56,17 +63,22 @@ class Line(BaseModel):
     origin: str | None = Field(None, description="명세서에 적힌 원산지")
 
 
-class Statement(BaseModel):
-    store: str = Field(description="가게 이름 또는 ID (구매 이력 구분용)")
+class StatementInput(BaseModel):
+    """MCP로 받는 명세서. 가게 이름은 받지 않는다."""
     supplier: str = Field("", description="납품 업체명")
     date: str | None = Field(None, description="명세서 날짜 YYYY-MM-DD. 모르면 비워 두세요(오늘로 계산)")
-    region: str | None = Field(None, description="시세 지역 (서울, 부산, 대구, 광주, 대전 등). 비우면 가게 지역 또는 서울")
-    statement_id: str | None = Field(None, description="같은 명세서를 두 번 저장하지 않기 위한 ID")
+    region: str | None = Field(None, description="시세 지역 (서울, 부산, 대구, 광주, 대전 등). 비우면 서울")
     lines: list[Line] = Field(min_length=1, max_length=200)
 
 
+class Statement(StatementInput):
+    """웹 화면(server.py)용: 가게 키로 구매 이력을 구분한다."""
+    store: str = Field(description="가게 키 (구매 이력 구분용)")
+    statement_id: str | None = Field(None, description="같은 명세서를 두 번 저장하지 않기 위한 ID")
+
+
 class Ingredient(BaseModel):
-    name: str = Field(description="재료명 (명세서 품목명과 같게 쓰면 내 구매 단가로 계산)")
+    name: str = Field(description="재료명 (예: 대파, 계란, 한우 등심 1+)")
     qty: float = Field(gt=0, description="1인분 사용량")
     unit: str = Field(description="g, kg, ml, L, 개 중 하나")
 
@@ -77,20 +89,33 @@ class Menu(BaseModel):
 
 
 @mcp.tool()
-def judge_statement(statement: Statement, save_history: bool = True, detail: bool = False) -> dict:
+def judge_statement(statement: StatementInput, detail: bool = False) -> dict:
     """거래명세서 전체를 판정한다. headline(한 줄 요약), todo(할 일), questions_for_supplier(업체에 보낼 문구),
-    lines(줄마다 판정·적정 상한·근거 시세와 날짜·ask_supplier·why)를 돌려준다.
+    lines(줄마다 판정·적정 상한·근거 시세와 날짜·ask_supplier·why)를 돌려준다. 명세서 내용은 저장하지 않는다.
     detail=true면 계산 과정 전체(원자료)를 돌려준다. 보통은 false로 두세요."""
     stmt = statement.model_dump()
-    if not stmt.get("date"):
-        stmt["date"] = _d(None).isoformat()
-    if not stmt.get("statement_id"):
-        stmt["statement_id"] = f"{stmt['store']}|{stmt['supplier']}|{stmt['date']}|{len(stmt['lines'])}"
-    res = _judge(stmt, save=save_history)
+    stmt.update(store="", date=stmt.get("date") or _d(None).isoformat())
+    res = _without_history(_judge(stmt, save=False, db=NO_HISTORY))
     res["rules"] = RULES
-    rid = save_result(res)
-    res["id"] = rid
     return res if detail else _compact(res)
+
+
+def _without_history(res: dict) -> dict:
+    """구매 기록을 쓰지 않으므로 '지난번과 비교', '저장해 둔다'는 문구를 사실에 맞게 바꾼다."""
+    for r in res["results"]:
+        if r.get("method") == "내 구매 이력":
+            r.pop("history", None)
+            r.update(method="비교 기준 없음", reason="공공 시세가 없는 품목이라 비교할 기준이 없음",
+                     steps=["공공 시세가 없는 품목이에요", "결론: 비교할 기준이 없어 판정하지 않았어요"])
+        elif r["verdict"] == "판정 불가" and not (r.get("method") or "").startswith("이력번호"):
+            r["steps"] = r["steps"][:-1] + [f"결론: {r.get('reason', '비교할 기준이 없음')}"]
+    for t in res.get("todo") or []:
+        if t["kind"] == "saved":
+            t.update(kind="no_ref", title="비교 기준이 없는 품목이에요",
+                     desc="공공 시세가 없어 판정하지 않았어요. 지난번에 산 값과 직접 비교해 보세요")
+    for k in ("store", "store_name", "simultaneous_rises", "pattern"):
+        res["summary"].pop(k, None)
+    return res
 
 
 def _ref_short(refs: dict) -> dict:
@@ -139,8 +164,8 @@ def _compact(res: dict) -> dict:
                 f"더 낸 돈 추정 {s.get('overpay_estimate', 0):,}원 (합계 {s.get('total', 0):,.0f}원 중 {s.get('coverage_pct', 0)}%를 시세로 확인)")
     out = {"headline": headline}
     out.update(todo=res.get("todo"), questions_for_supplier=qs, lines=lines,
-               summary={k: s.get(k) for k in ("store", "supplier", "date", "region", "total", "overpay_estimate",
-                                              "coverage_pct", "counts", "simultaneous_rises", "pattern") if s.get(k) is not None})
+               summary={k: s.get(k) for k in ("supplier", "date", "region", "total", "overpay_estimate",
+                                              "coverage_pct", "counts") if s.get(k) is not None})
     rc = res.get("recall") or {}
     out["recall"] = {"matches": rc.get("matches", []), "checked": rc.get("checked_recalls"), "source": rc.get("source")}
     out["note"] = "판정·금액은 그대로 전달하세요. '판정 불가'는 사장님께 '비교 기준 없음'이라고 말하세요."
@@ -164,13 +189,6 @@ def market_price(item: str, day: str | None = None, region: str = DEFAULT_REGION
 def check_trace(trace_no: str) -> dict:
     """축산물 이력번호(소 12자리·돼지·묶음번호)로 품종·등급·도축일·도축장을 조회한다. 개인정보는 돌려주지 않는다."""
     return lookup_trace(trace_no) or {"found": False}
-
-
-@mcp.tool()
-def purchase_history(store: str, item: str, spec: str = "") -> dict:
-    """가게의 과거 구매 단가 이력을 조회한다 (같은 품목명·규격 기준)."""
-    rows = history.previous(store, item, spec, "9999-12-31")
-    return {"store": store, "item": item, "spec": spec, "history": rows}
 
 
 @mcp.tool()
@@ -198,35 +216,25 @@ def long_term_trend(item: str, day: str | None = None, region: str = DEFAULT_REG
 
 
 @mcp.tool()
-def supplier_report(store: str, month: str | None = None) -> dict:
-    """가게의 납품 업체 성적표(A~D): 업체별 더 낸 돈 비율, 비싼 줄 비율, 인상 횟수, 많이 더 낸 품목. month는 YYYY-MM."""
-    return insights.supplier_scores(store, month)
-
-
-@mcp.tool()
-def monthly_report(store: str, month: str) -> dict:
-    """월간 리포트: 이번 달 식자재 지출, 더 낸 돈 추정, 분류별 지출, 많이 더 낸 줄 Top10, 고기 경고, 인상 품목, 업체 성적."""
-    return insights.monthly_report(store, month)
-
-
-@mcp.tool()
-def compare_suppliers(store: str, item: str) -> dict:
-    """같은 품목을 업체별로 최근 얼마에 샀는지 비교."""
-    return insights.item_by_supplier(store, item)
-
-
-@mcp.tool()
-def menu_cost(store: str, menu_name: str, menu: Menu, day: str | None = None, save: bool = True) -> dict:
-    """메뉴 1인분 원가와 원가율(30% 이하 양호·35% 이하 주의·초과 높음). 재료 단가는 내 최근 구매가, 없으면 공공 시세."""
+def menu_cost(menu_name: str, menu: Menu, day: str | None = None) -> dict:
+    """메뉴 1인분 원가와 원가율(30% 이하 양호·35% 이하 주의·초과 높음). 재료 단가는 공공 시세로 계산하고, 메뉴는 저장하지 않는다."""
     ings = [i.model_dump() for i in menu.ingredients]
-    if save:
-        stores.save_menu(store, menu_name, menu.price, ings)
-    return _menu_cost(store, {"name": menu_name, "price": menu.price, "ingredients": ings}, _d(day))
+    out = _menu_cost("", {"name": menu_name, "price": menu.price, "ingredients": ings}, _d(day), path=NO_HISTORY)
+    for i in out["ingredients"]:
+        if i.get("source"):
+            i["source"] = i["source"].replace("구매 기록 없음, 추정", "추정").replace(" (구매 기록 없음)", "")
+        if i.get("error", "").startswith("구매 기록도"):
+            i["error"] = "공공 시세가 없어 단가를 알 수 없음"
+    out.pop("cost_change_pct", None)
+    if out["missing"]:
+        out["partial_note"] = (f"공공 시세가 없는 재료({', '.join(out['missing'])})를 뺀 원가 {out['cost']:,}원이에요. "
+                               "실제 원가율은 이보다 높아요.")
+    return out
 
 
 @mcp.tool()
 def supported_items() -> dict:
-    """공공 시세로 판정할 수 있는 품목 목록 (나머지는 구매 이력으로 판정)."""
+    """공공 시세로 판정할 수 있는 품목 목록 (나머지는 비교 기준 없음)."""
     out = {}
     for k, v in ITEMS.items():
         out.setdefault(v["cat"], []).append(k)

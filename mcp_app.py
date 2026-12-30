@@ -1,7 +1,7 @@
 """빌더에 호스팅하는 MCP 서버 전용 진입점 (Dockerfile이 이것을 띄운다).
 
 웹 화면(server.py)은 Render에서 따로 돈다. 이 진입점은 MCP 도구(/mcp)와 상태 확인(/api/health)만 열고,
-외부 모델 API나 플랫폼 밖 주소로 데이터를 보내지 않는다. (사진 판독·상담용 napum/ocr.py, napum/chat.py를 불러오지 않음)
+외부 모델 API나 플랫폼 밖 주소로 데이터를 보내지 않는다. (사진 판독·상담용 napum/agent.py, napum/ocr.py, napum/chat.py를 불러오지 않음)
 
 실행: uvicorn mcp_app:app --host 0.0.0.0 --port 8000
 """

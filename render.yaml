@@ -1,5 +1,5 @@
 # 값지기 공개 주소용 Render 설정 (무료 요금제).
-# 키 3개는 여기에 적지 않고 Render 화면의 Environment 에서 직접 넣는다.
+# 키는 여기에 적지 않고 Render 화면의 Environment 에서 직접 넣는다.
 # 빌더에는 https://<서비스이름>.onrender.com/mcp 를 MCP 주소로 등록한다.
 services:
   - type: web
@@ -25,7 +25,10 @@ services:
         sync: false
       - key: DATA_GO_KR_KEY
         sync: false
-      - key: ANTHROPIC_API_KEY
+      # 빌더에 배포한 값지기 에이전트 주소(…/agent/v1/run)와 호출 키. 비우면 웹의 사진 읽기·물어보기가 숨는다
+      - key: AGENT_RUN_URL
+        sync: false
+      - key: AGENTBUILDER_API_KEY
         sync: false
       - key: FOODSAFETY_KEY
         sync: false

@@ -25,7 +25,7 @@ const lab = (v) => LABEL[v] || v;
 const chip = (v, extra = "") => `<span class="chip ${TONE[v] || "t-none"}"><i aria-hidden="true">${ICON[v] || ""}</i>${esc(lab(v))}${extra}</span>`;
 const SERIES = { auction: { name: "경락가", color: "#00a888" }, mid: { name: "중도매가", color: "#257de0" }, retail: { name: "소매가", color: "#f47230" } };
 
-const state = { store: localStorage.getItem("gj.store") || "", storeName: localStorage.getItem("gj.storeName") || "", draft: null, results: {}, cache: {} };
+const state = { store: localStorage.getItem("gj.store") || "", storeName: localStorage.getItem("gj.storeName") || "", draft: null, results: {}, cache: {}, ai: false };
 
 async function api(path, opts = {}) {
   const o = { ...opts, headers: { ...(opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...(opts.headers || {}) } };
@@ -136,8 +136,8 @@ async function viewHome() {
     <section class="hero">
       <div>
         ${mover ? `<a class="live" href="#/item/${encodeURIComponent(mover.item)}"><i></i>오늘 서울 <b>${esc(mover.item)}</b> ${mover.unit}당 ${won(mover.now)}원 ${mover.change_pct ? `<span class="${mover.change_pct > 0 ? "up" : "down"}">${mover.change_pct > 0 ? "▲" : "▼"}${Math.abs(mover.change_pct).toFixed(0)}%</span>` : ""}</a>` : ""}
-        <h1 class="hero__title">받은 거래명세서,<br><em>적정가</em>인지<br>사진 한 장으로 확인하세요</h1>
-        <p class="hero__lead">명세서를 찍기만 하면 도매시장 시세와 축산물 이력으로 줄마다 따져 드려요. 비싼 줄은 업체에 보낼 문자까지 만들어 드려요.</p>
+        <h1 class="hero__title">받은 거래명세서,<br><em>적정가</em>인지<br>${state.ai ? "사진 한 장으로" : "줄마다"} 확인하세요</h1>
+        <p class="hero__lead">${state.ai ? "명세서를 찍기만 하면" : "명세서 내용을 넣으면"} 도매시장 시세와 축산물 이력으로 줄마다 따져 드려요. 비싼 줄은 업체에 보낼 문자까지 만들어 드려요.</p>
         <div class="hero__actions">
           <a class="btn btn--primary hero__cta" href="#/check">명세서 확인하기</a>
           <button type="button" class="hero__sub" id="demo-btn">예시 가게 둘러보기</button>
@@ -192,14 +192,14 @@ async function viewHome() {
       </div>
     </section>
 
-    <section class="section">
+    ${state.ai ? `<section class="section">
       <div class="section__head"><h2 class="section-title">말로 물어봐도 돼요</h2><a class="more" href="#/ask">물어보기</a></div>
       <a class="chat-demo" href="#/ask" aria-label="물어보기로 가기">
         <span class="msg-row msg-row--me"><span class="msg msg--me">이번 달 어느 업체가 제일 비쌌어?</span></span>
         <span class="msg-row msg-row--bot"><span class="avatar" aria-hidden="true">값</span><span class="msg msg--bot">A식자재가 D등급이에요. 지출의 7.7%인 47,078원을 적정가보다 더 냈고, 깐마늘·식용유·대파가 특히 비쌌어요.<span class="msg__src">찾아본 자료 · 업체 성적표 · 월간 리포트</span></span></span>
         <span class="chat-demo__input">물어볼 내용을 써 보세요<i></i></span>
       </a>
-    </section>
+    </section>` : ""}
 
     <p class="foot">자료 aT 공영도매시장 정산정보 · KAMIS 가격정보 · 축산물품질평가원 이력·등급정보 · 식품의약품안전처 회수정보 (공공데이터포털)</p>
   </div>`;
@@ -240,31 +240,37 @@ async function viewCheck() {
   const samples = await cached("samples", () => api("/api/samples").then((r) => r.samples).catch(() => []));
   page.innerHTML = `<div class="view">
     <a class="back" href="#/">처음으로</a>
-    <h1 class="h1" style="margin-top:8px">받은 거래명세서를<br>찍어서 올려 주세요</h1>
-    <p class="lead">표 전체가 보이게 반듯하게 찍으면 더 정확해요. 사진은 판정에만 쓰고 저장하지 않아요.</p>
+    <h1 class="h1" style="margin-top:8px">받은 거래명세서를<br>${state.ai ? "찍어서 올려" : "넣어"} 주세요</h1>
+    ${state.ai ? `<p class="lead">표 전체가 보이게 반듯하게 찍으면 더 정확해요. 사진은 값지기 에이전트(Be My Agent)로 보내 읽고, 이 웹에는 저장하지 않아요.</p>
     <label class="drop" id="drop" style="margin-top:24px">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       <b>사진 찍기 · 사진 고르기</b><small>JPG, PNG · 10MB까지</small>
       <input type="file" id="file" accept="image/*" capture="environment" class="sr">
-    </label>
+    </label>` : `<p class="lead">명세서를 보면서 품목, 규격, 수량, 단가를 적어 주세요. 고기는 이력번호도 적으면 등급까지 확인해요.</p>
+    <button type="button" class="btn btn--primary btn--block" id="manual" style="margin-top:24px">직접 입력하기</button>`}
     ${samples.length ? `<section class="section" style="margin-top:32px"><h2 class="h2">명세서가 없으면 예시로 해 보세요</h2>
       <div class="samples">${samples.map((s, i) => `<button type="button" class="sample" data-i="${i}"><img src="${s.image}" alt=""><span><b>${esc(s.title)}</b><small>${esc(s.desc)}</small></span></button>`).join("")}</div>
-      <p class="note">예시 사진도 실제로 읽어서 판정해요 (10~20초).</p></section>` : ""}
-    <p style="margin-top:24px"><button type="button" class="link-btn" id="manual">사진 없이 직접 입력하기</button></p>
+      ${state.ai ? `<p class="note">예시 사진도 실제로 읽어서 판정해요 (30초쯤).</p>` : ""}</section>` : ""}
+    ${state.ai ? `<p style="margin-top:24px"><button type="button" class="link-btn" id="manual">사진 없이 직접 입력하기</button></p>` : ""}
   </div>`;
+  if (state.ai) {
   const drop = $("#drop");
   ["dragover", "dragenter"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
   ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove("is-over")));
   drop.addEventListener("drop", (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) readPhoto(e.dataTransfer.files[0]); });
   $("#file").addEventListener("change", (e) => e.target.files[0] && readPhoto(e.target.files[0]));
+  }
   $$(".sample").forEach((b) => b.addEventListener("click", async () => {
     const s = samples[+b.dataset.i];
+    if (!state.ai) { useSample(s.statement); return; }
     const blob = await fetch(s.image).then((r) => r.blob());
     readPhoto(new File([blob], s.image.split("/").pop(), { type: blob.type || "image/jpeg" }), s.statement);
   }));
   $("#manual").addEventListener("click", () => { state.draft = { supplier: "", date: today(), lines: [blankLine(), blankLine(), blankLine()], check: null }; location.hash = "#/check/edit"; });
 }
 const blankLine = () => ({ name: "", spec: "", unit: "", qty: 1, unit_price: "", trace_no: "" });
+
+function useSample(st) { state.draft = { ...st, lines: st.lines.map((l) => ({ ...l })), check: null }; location.hash = "#/check/edit"; }
 
 async function readPhoto(file, fallback) {
   if (file.size > 10 * 1024 * 1024) return toast("사진은 10MB 이하로 올려 주세요");
@@ -278,7 +284,7 @@ async function readPhoto(file, fallback) {
     w.close();
     if (!fallback) return toast(e.message);
     toast("사진 판독을 쓸 수 없어 예시 내용으로 채웠어요");
-    state.draft = { ...fallback, lines: fallback.lines.map((l) => ({ ...l })), check: null };
+    return useSample(fallback);
   }
   location.hash = "#/check/edit";
 }
@@ -290,9 +296,9 @@ function viewEdit() {
   const ck = d.check;
   const uncertain = new Set((ck && ck.uncertain_lines) || []);
   page.innerHTML = `<div class="view">
-    <a class="back" href="#/check">다시 찍기</a>
-    <h1 class="h1" style="margin-top:8px">읽은 내용이 맞는지<br>확인해 주세요</h1>
-    <p class="lead">틀린 칸은 눌러서 고치면 돼요. 노란 줄은 글씨가 흐려 확인이 필요한 줄이에요.</p>
+    <a class="back" href="#/check">${state.ai ? "다시 찍기" : "뒤로"}</a>
+    <h1 class="h1" style="margin-top:8px">${ck ? "읽은 내용이 맞는지<br>확인해 주세요" : "명세서 내용을<br>확인해 주세요"}</h1>
+    <p class="lead">칸을 눌러 고치면 돼요.${ck ? " 노란 줄은 글씨가 흐려 확인이 필요한 줄이에요." : ""}</p>
     ${ck ? `<p class="check-line ${ck.match === false ? "is-bad" : "is-ok"}">${ck.match === false
       ? `줄 금액의 합(${won(ck.lines_sum)}원)이 명세서 합계(${won(ck.total)}원)와 달라요. 빠진 줄이나 틀린 숫자가 없는지 봐 주세요.`
       : `줄 금액의 합 ${won(ck.lines_sum)}원${ck.total ? `이 명세서 합계와 맞아요` : ""}.`}</p>` : ""}
@@ -305,7 +311,7 @@ function viewEdit() {
       <tbody id="rows">${d.lines.map((l, i) => editRow(l, uncertain.has(i))).join("")}</tbody></table></div>
     <button type="button" class="add-btn" id="add">줄 추가</button>
     <p class="note">고기 줄의 이력번호(12자리)는 등급·도축일 확인에 써요. 명세서에 있으면 꼭 넣어 주세요.</p>
-    <div class="actions actions--sticky"><a class="btn btn--secondary" href="#/check">다시 찍기</a><button type="button" class="btn btn--primary" id="go">판정하기</button></div>
+    <div class="actions actions--sticky"><a class="btn btn--secondary" href="#/check">${state.ai ? "다시 찍기" : "뒤로"}</a><button type="button" class="btn btn--primary" id="go">판정하기</button></div>
   </div>`;
   $("#add").addEventListener("click", () => { $("#rows").insertAdjacentHTML("beforeend", editRow(blankLine(), false)); });
   $("#rows").addEventListener("click", (e) => { if (e.target.closest(".del")) e.target.closest("tr").remove(); });
@@ -783,10 +789,11 @@ function saveChat(m) { sessionStorage.setItem("gj.chat", JSON.stringify(m.slice(
 const fmtReply = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
 
 function viewAsk() {
+  if (!state.ai) { location.hash = "#/"; return; }
   const msgs = loadChat();
   page.innerHTML = `<div class="view ask">
     <h1 class="h1">물어보기</h1>
-    <p class="lead">시세·업체·메뉴 원가를 말로 물어보세요. AI가 공공 자료와 우리 가게 기록을 직접 찾아보고 답해요.</p>
+    <p class="lead">시세·업체·메뉴 원가를 말로 물어보세요. 값지기 에이전트가 공공 자료를 찾아보고, 우리 가게 기록과 함께 답해요.</p>
     <div class="chat" id="chat">
       <div class="msg-row msg-row--bot"><span class="avatar" aria-hidden="true">값</span><div class="msg msg--bot">안녕하세요, 값지기예요. 예를 들어 "요즘 많이 오른 채소 뭐야?", "A식자재 어때?"처럼 물어보세요.${state.store ? "" : "<br><small class='muted'>가게 기록에 대한 질문은 명세서를 한 번 판정한 뒤에 답할 수 있어요.</small>"}</div></div>
       ${msgs.map(msgHtml).join("")}
@@ -824,5 +831,9 @@ async function send(text) {
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
-route();
+// 빌더 에이전트가 연결돼 있을 때만 사진 읽기와 물어보기를 보여 준다
+api("/api/health").then((h) => { state.ai = !!h.ai; }).catch(() => {}).finally(() => {
+  $$('[data-nav="ask"]').forEach((a) => (a.hidden = !state.ai));
+  route();
+});
 })();
